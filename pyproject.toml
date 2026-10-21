@@ -1,0 +1,14 @@
+[project]
+name = "pythonproject"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = [
+    "cryptography>=47.0.0",
+    "pandas>=2.3.3",
+    "pydantic>=2.13.5",
+    "pydantic-settings>=2.11.0",
+    "pymysql>=1.2.3",
+    "requests>=2.32.5",
+    "sqlalchemy>=2.0.54",
+    "wbgapi>=1.0.14",
+]
