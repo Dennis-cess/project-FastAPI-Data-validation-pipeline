@@ -244,3 +244,4 @@
 2026/11/19-20:14:37.665094 35                Options.blob_file_starting_level: 0
 2026/11/19-20:14:37.665101 35         Options.experimental_mempurge_threshold: 0.000000
 2026/11/19-20:14:37.665105 35            Options.memtable_max_range_deletions: 0
+2026/11/19-20:14:38.190024 35 DB pointer 0x77a2ae280000
