@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EconSearch — Economic Indicator Explorer</title>
+  <meta name="description"
+    content="Search and explore World Bank economic indicators by country, year, and value range using a FastAPI-powered data pipeline." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    /* ── DESIGN TOKENS ──────────────────────────────────────────── */
+    :root {
+      --black: #0d0d0d;
+      --white: #f5f0e8;
+      --yellow: #ffe135;
+      --pink: #ff4d6d;
+      --blue: #3a86ff;
+      --green: #06d6a0;
+      --orange: #ff6b35;
+      --border: 3px solid var(--black);
+      --shadow: 6px 6px 0 var(--black);
+      --shadow-lg: 10px 10px 0 var(--black);
+      --font-main: 'Space Grotesk', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-main);
+      background-color: var(--white);
+      color: var(--black);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── HEADER ────────────────────────────────────────────────── */
+    header {
+      background: var(--yellow);
+      border-bottom: var(--border);
+      padding: 1.5rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .logo-icon {
+      width: 52px;
+      height: 52px;
+      background: var(--black);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      flex-shrink: 0;
+    }
+
+    .logo-text h1 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+
+    .logo-text p {
+      font-size: 0.78rem;
+      font-weight: 500;
+      font-family: var(--font-mono);
+      color: #444;
+      margin-top: 2px;
+    }
+
+    .header-badge {
+      background: var(--black);
+      color: var(--yellow);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.4rem 0.9rem;
+      border: var(--border);
+      letter-spacing: 1px;
+    }
+
+    /* ── TICKER ────────────────────────────────────────────────── */
+    .ticker {
+      background: var(--black);
+      color: var(--yellow);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 0.45rem 0;
+      overflow: hidden;
+      border-top: var(--border);
+      border-bottom: var(--border);
+      white-space: nowrap;
+    }
+
+    .ticker-inner {
+      display: inline-block;
+      animation: marquee 35s linear infinite;
+    }
+
+    @keyframes marquee {
+      from {
+        transform: translateX(100vw);
+      }
+
+      to {
+        transform: translateX(-100%);
+      }
+    }
+
+    /* ── LAYOUT ────────────────────────────────────────────────── */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ── CARD ──────────────────────────────────────────────────── */
+    .card {
+      background: var(--white);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #555;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card-title::before {
+      content: '';
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background: var(--pink);
+      border: 2px solid var(--black);
+      flex-shrink: 0;
+    }
+
+    /* ── FORM ──────────────────────────────────────────────────── */
+    .form-group {
+      margin-bottom: 1.1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+      font-family: var(--font-mono);
+      letter-spacing: 0.5px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      padding: 0.6rem 0.8rem;
+      border: var(--border);
+      background: #fff;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--black);
+      outline: none;
+      transition: box-shadow 0.15s;
+      -moz-appearance: textfield;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+    }
+
+    input:focus {
+      box-shadow: 4px 4px 0 var(--black);
+    }
+
+    input::placeholder {
+      color: #aaa;
+    }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+
+    .pagination-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+
+    /* ── TAG INPUT ─────────────────────────────────────────────── */
+    .tag-input-wrap {
+      border: var(--border);
+      background: #fff;
+      padding: 0.4rem 0.6rem;
+      min-height: 44px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      cursor: text;
+    }
+
+    .tag {
+      background: var(--blue);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border: 2px solid var(--black);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .tag button {
+      background: none;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.9rem;
+      line-height: 1;
+      padding: 0;
+    }
+
+    #tag-input {
+      border: none;
+      outline: none;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      flex: 1;
+      min-width: 80px;
+      background: transparent;
+    }
+
+    .tag-hint {
+      font-size: 0.68rem;
+      color: #888;
+      font-family: var(--font-mono);
+      margin-top: 0.3rem;
+    }
+
+    /* ── BUTTONS ───────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      font-family: var(--font-main);
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 0.75rem 1.5rem;
+      border: var(--border);
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      box-shadow: var(--shadow);
+      letter-spacing: 0.3px;
+      width: 100%;
+    }
+
+    .btn:active {
+      transform: translate(4px, 4px);
+      box-shadow: 2px 2px 0 var(--black);
+    }
+
+    .btn-primary {
+      background: var(--pink);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #e63059;
+    }
+
+    .btn-reset {
+      background: var(--white);
+      color: var(--black);
+    }
+
+    .btn-reset:hover {
+      background: #eee;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 1.5rem;
+    }
+
+    /* ── URL PREVIEW ───────────────────────────────────────────── */
+    .url-preview {
+      background: var(--black);
+      color: var(--green);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.75rem 1rem;
+      border: var(--border);
+      word-break: break-all;
+      line-height: 1.6;
+      margin-top: 1.25rem;
+    }
+
+    .url-preview span {
+      color: var(--yellow);
+    }
+
+    /* ── RESULTS PANEL ─────────────────────────────────────────── */
+    .results-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ── STATS STRIP ───────────────────────────────────────────── */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .stat-item {
+      padding: 1rem;
+      border-right: var(--border);
+      text-align: center;
+    }
+
+    .stat-item:last-child {
+      border-right: none;
+    }
+
+    .stat-val {
+      font-size: 1.6rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      line-height: 1;
+    }
+
+    .stat-val.yellow {
+      color: #b8860b;
+    }
+
+    .stat-val.blue {
+      color: var(--blue);
+    }
+
+    .stat-val.green {
+      color: #059669;
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      font-family: var(--font-mono);
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 0.3rem;
+    }
+
+    /* ── STATUS BAR ────────────────────────────────────────────── */
+    .status-bar {
+      background: var(--black);
+      color: var(--white);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 0.65rem 1rem;
+      border: var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #555;
+      margin-right: 0.4rem;
+      transition: background 0.3s;
+    }
+
+    .status-dot.ok {
+      background: var(--green);
+    }
+
+    .status-dot.err {
+      background: var(--pink);
+    }
+
+    .status-dot.busy {
+      background: var(--yellow);
+      animation: pulse 0.7s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from {
+        opacity: 1;
+      }
+
+      to {
+        opacity: 0.3;
+      }
+    }
+
+    /* ── TABLE ─────────────────────────────────────────────────── */
+    .table-wrap {
+      overflow-x: auto;
+      border: var(--border);
+      box-shadow: var(--shadow-lg);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 560px;
+    }
+
+    thead tr {
+      background: var(--black);
+      color: var(--yellow);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    th,
+    td {
+      padding: 0.75rem 1rem;
+      text-align: left;
+      border-bottom: 2px solid var(--black);
+    }
+
+    th {
+      border-right: 2px solid #333;
+    }
+
+    th:last-child {
+      border-right: none;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #faf5e9;
+    }
+
+    tbody tr:hover {
+      background: var(--yellow);
+      transition: background 0.15s;
+    }
+
+    .value-cell {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    /* ── STATE BOX ─────────────────────────────────────────────── */
+    .state-box {
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 3rem 2rem;
+      text-align: center;
+      background: var(--white);
+    }
+
+    .state-box .icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+    }
+
+    .state-box h2 {
+      font-size: 1.3rem;
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+    }
+
+    .state-box p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: #666;
+    }
+
+    .error-box {
+      border-color: var(--pink);
+      box-shadow: 6px 6px 0 var(--pink);
+      background: #fff0f3;
+    }
+
+    .error-box h2 {
+      color: var(--pink);
+    }
+
+    /* ── SKELETON ──────────────────────────────────────────────── */
+    .skeleton-row {
+      height: 46px;
+      background: linear-gradient(90deg, #e8e3d8 25%, #f5f0e8 50%, #e8e3d8 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+      border-bottom: 2px solid var(--black);
+    }
+
+    @keyframes shimmer {
+      from {
+        background-position: 200% 0;
+      }
+
+      to {
+        background-position: -200% 0;
+      }
+    }
+
+    /* ── SCROLLBAR ─────────────────────────────────────────────── */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--white);
+      border-left: 2px solid var(--black);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--black);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📊</div>
+      <div class="logo-text">
+        <h1>EconSearch</h1>
+        <p>GET /wdi/economic-data/search &nbsp;·&nbsp; FastAPI + SQLAlchemy + MySQL</p>
+      </div>
+    </div>
+    <div class="header-badge">API v1.0</div>
+  </header>
+
+  <!-- TICKER -->
+  <div class="ticker" aria-hidden="true">
+    <span class="ticker-inner">
+      &nbsp;&nbsp;&nbsp;● WORLD BANK DATA EXPLORER &nbsp;★&nbsp; FILTER BY COUNTRY · YEAR · INDICATOR CODE · VALUE RANGE
+      &nbsp;★&nbsp; POWERED BY FASTAPI + SQLALCHEMY + PYMYSQL &nbsp;★&nbsp; LIVE QUERY BUILDER &nbsp;★&nbsp; GET
+      /wdi/economic-data/search &nbsp;★&nbsp; NEOBRUTALISM DESIGN &nbsp;★&nbsp;
+    </span>
+  </div>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- LEFT — FILTER PANEL -->
+    <aside>
+      <div class="card">
+        <div class="card-title">Search Filters</div>
+
+        <!-- Country -->
+        <div class="form-group">
+          <label for="f-country"> Country</label>
+          <input type="text" id="f-country" placeholder="e.g. Nigeria, Kenya…" />
+        </div>
+
+        <!-- Indicator tags -->
+        <div class="form-group">
+          <label> Indicator Codes</label>
+          <div class="tag-input-wrap" id="tag-wrap" onclick="document.getElementById('tag-input').focus()">
+            <input type="text" id="tag-input" placeholder="Type code + Enter…" />
+          </div>
+          <p class="tag-hint">e.g. NY.GDP.PCAP.CD · Enter to add, Backspace to remove</p>
+        </div>
+
+        <!-- Year -->
+        <div class="form-group">
+          <label for="f-year"> Year</label>
+          <input type="number" id="f-year" placeholder="e.g. 2022" min="1960" max="2026" />
+        </div>
+
+        <!-- Value range -->
+        <div class="form-group">
+          <label>Value Range</label>
+          <div class="range-row">
+            <input type="number" id="f-min" placeholder="Min" />
+            <input type="number" id="f-max" placeholder="Max" />
+          </div>
+        </div>
+
+        <!-- Pagination -->
+        <div class="form-group">
+          <label>Pagination</label>
+          <div class="pagination-row">
+            <div>
+              <label for="f-limit" style="font-size:0.68rem;color:#888;margin-bottom:0.2rem;">Limit</label>
+              <input type="number" id="f-limit" value="100" min="1" max="1000" />
+            </div>
+            <div>
+              <label for="f-offset" style="font-size:0.68rem;color:#888;margin-bottom:0.2rem;">Offset</label>
+              <input type="number" id="f-offset" value="0" min="0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-search" onclick="runSearch()">🔍 Search</button>
+          <button class="btn btn-reset" onclick="resetForm()">✕ Clear Filters</button>
+        </div>
+
+        <!-- Live URL preview -->
+        <div class="url-preview" id="url-preview">
+          <span>GET</span> /wdi/economic-data/search
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT — RESULTS PANEL -->
+    <section class="results-panel">
+
+      <!-- Stats strip (shown after results) -->
+      <div class="stats-strip" id="stats-strip" style="display:none;">
+        <div class="stat-item">
+          <div class="stat-val yellow" id="stat-total">—</div>
+          <div class="stat-label">Results</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val blue" id="stat-avg">—</div>
+          <div class="stat-label">Avg Value</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val green" id="stat-countries">—</div>
+          <div class="stat-label">Countries</div>
+        </div>
+      </div>
+
+      <!-- Status bar -->
+      <div class="status-bar">
+        <div>
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">Ready — configure filters and click Search</span>
+        </div>
+        <span id="status-time" style="color:#aaa;"></span>
+      </div>
+
+      <!-- Dynamic results area -->
+      <div id="results-area">
+        <div class="state-box">
+          <div class="icon">🗂️</div>
+          <h2>No Query Yet</h2>
+          <p>Fill in the filters on the left and<br>hit <strong>Search</strong> to fetch data.</p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    /* ─── TAG INPUT ───────────────────────────────────────────────── */
+    const indicators = [];
+    const tagInput = document.getElementById('tag-input');
+    const tagWrap = document.getElementById('tag-wrap');
+
+    tagInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        const val = tagInput.value.trim().toUpperCase();
+        if (val && !indicators.includes(val)) {
+          indicators.push(val);
+          renderTags();
+        }
+        tagInput.value = '';
+        updateUrlPreview();
+      }
+      if (e.key === 'Backspace' && !tagInput.value && indicators.length) {
+        indicators.pop();
+        renderTags();
+        updateUrlPreview();
+      }
+    });
+
+    function renderTags() {
+      tagWrap.querySelectorAll('.tag').forEach(t => t.remove());
+      indicators.forEach((ind, i) => {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.innerHTML = `${ind} <button onclick="removeTag(${i})" title="Remove">×</button>`;
+        tagWrap.insertBefore(tag, tagInput);
+      });
+    }
+
+    function removeTag(i) {
+      indicators.splice(i, 1);
+      renderTags();
+      updateUrlPreview();
+    }
+
+    /* ─── URL PREVIEW ─────────────────────────────────────────────── */
+    ['f-country', 'f-year', 'f-min', 'f-max', 'f-limit', 'f-offset'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateUrlPreview);
+    });
+
+    function buildParams() {
+      const params = new URLSearchParams();
+      const country = document.getElementById('f-country').value.trim();
+      const year = document.getElementById('f-year').value.trim();
+      const min = document.getElementById('f-min').value.trim();
+      const max = document.getElementById('f-max').value.trim();
+      const limit = document.getElementById('f-limit').value.trim();
+      const offset = document.getElementById('f-offset').value.trim();
+
+      if (country) params.append('country', country);
+      indicators.forEach(ind => params.append('indicators', ind));
+      if (year) params.append('year', year);
+      if (min) params.append('min_value', min);
+      if (max) params.append('max_value', max);
+      if (limit && limit !== '100') params.append('limit', limit);
+      if (offset && offset !== '0') params.append('offset', offset);
+      return params;
+    }
+
+    function updateUrlPreview() {
+      const qs = buildParams().toString();
+      document.getElementById('url-preview').innerHTML =
+        `<span>GET</span> /wdi/economic-data/search${qs ? '?' + qs : ''}`;
+    }
+
+    /* ─── STATUS ──────────────────────────────────────────────────── */
+    function setStatus(state, text) {
+      document.getElementById('status-dot').className = 'status-dot ' + state;
+      document.getElementById('status-text').textContent = text;
+      document.getElementById('status-time').textContent = new Date().toLocaleTimeString();
+    }
+
+    /* ─── SEARCH ──────────────────────────────────────────────────── */
+    async function runSearch() {
+      const btn = document.getElementById('btn-search');
+      btn.disabled = true;
+      btn.textContent = '⏳ Fetching…';
+      setStatus('busy', 'Sending request…');
+      showSkeleton();
+      document.getElementById('stats-strip').style.display = 'none';
+
+      // Same-origin when served by FastAPI (/app); falls back to localhost if opened as a file
+      const API_BASE = location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
+      const url = `${API_BASE}/wdi/economic-data/search?${buildParams().toString()}`;
+
+      try {
+        const res = await fetch(url);
+
+        if (res.status === 404) {
+          const body = await res.json().catch(() => ({}));
+          showError('404 — No Results', body.detail || 'No economic records match your search criteria.');
+          setStatus('err', '404 Not Found');
+          return;
+        }
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(`HTTP ${res.status}: ${body.detail || res.statusText}`);
+        }
+
+        const data = await res.json();
+        renderResults(data);
+        setStatus('ok', `${data.length} record(s) returned`);
+
+      } catch (err) {
+        if (err.name === 'TypeError') {
+          showError(
+            'Cannot Reach API',
+            'Cannot reach the API.\nCheck that uvicorn is running and the page is opened from http://127.0.0.1:8000/app\n\n→  uv run uvicorn Request:app --reload'
+          );
+        } else {
+          showError('Request Failed', err.message);
+        }
+        setStatus('err', 'Error — ' + err.message.slice(0, 60));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 Search';
+      }
+    }
+
+    /* ─── SKELETON ────────────────────────────────────────────────── */
+    function showSkeleton() {
+      document.getElementById('results-area').innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Country</th><th>Indicator</th><th>Year</th><th>Value</th>
+          </tr></thead>
+          <tbody>
+            ${Array(6).fill('<tr><td colspan="4"><div class="skeleton-row"></div></td></tr>').join('')}
+          </tbody>
+        </table>
+      </div>`;
+    }
+
+    /* ─── RENDER TABLE ────────────────────────────────────────────── */
+    function renderResults(data) {
+      if (!data.length) {
+        showError('No Records Found', 'The API returned an empty array. Try broadening your filters.');
+        return;
+      }
+
+      // Stats
+      const vals = data.map(r => r.value).filter(v => v != null && !isNaN(v));
+      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      const countries = new Set(data.map(r => r.country || r.iso3 || r.economy_code)).size;
+
+      document.getElementById('stat-total').textContent = data.length.toLocaleString();
+      document.getElementById('stat-avg').textContent = avg != null ? avg.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—';
+      document.getElementById('stat-countries').textContent = countries;
+      document.getElementById('stats-strip').style.display = 'grid';
+
+      // Auto-detect columns
+      const keys = Object.keys(data[0]);
+      const rows = data.map(row => `<tr>${keys.map(k => {
+        const v = row[k];
+        const isNum = typeof v === 'number';
+        return `<td class="${isNum ? 'value-cell' : ''}">${v != null ? (isNum ? v.toLocaleString() : v) : '<span style="color:#ccc;">—</span>'
+          }</td>`;
+      }).join('')
+        }</tr>`).join('');
+
+      document.getElementById('results-area').innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>${keys.map(k => `<th>${k.replace(/_/g, ' ').toUpperCase()}</th>`).join('')}</tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+    }
+
+    /* ─── ERROR STATE ─────────────────────────────────────────────── */
+    function showError(title, msg) {
+      document.getElementById('results-area').innerHTML = `
+      <div class="state-box error-box">
+        <div class="icon">⚠️</div>
+        <h2>${title}</h2>
+        <p>${msg.replace(/\n/g, '<br>')}</p>
+      </div>`;
+    }
+
+    /* ─── RESET ───────────────────────────────────────────────────── */
+    function resetForm() {
+      ['f-country', 'f-year', 'f-min', 'f-max'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('f-limit').value = '100';
+      document.getElementById('f-offset').value = '0';
+      indicators.length = 0;
+      renderTags();
+      updateUrlPreview();
+      document.getElementById('stats-strip').style.display = 'none';
+      document.getElementById('results-area').innerHTML = `
+      <div class="state-box">
+        <div class="icon">🗂️</div>
+        <h2>No Query Yet</h2>
+        <p>Fill in the filters on the left and<br>hit <strong>Search</strong> to fetch data.</p>
+      </div>`;
+      setStatus('', 'Ready — configure filters and click Search');
+      document.getElementById('status-time').textContent = '';
+    }
+  </script>
+</body>
+
+</html>

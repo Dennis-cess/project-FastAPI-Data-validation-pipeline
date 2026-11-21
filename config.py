@@ -1,7 +1,9 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
+from sqlalchemy import Column, Float, Integer, String, create_engine
+from sqlalchemy.orm import declarative_base
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 
@@ -28,3 +30,37 @@ SQLALCHEMY_DATABASE_URL = URL.create(
     port=settings.db_port,
     database=settings.db_name,
 )
+Base = declarative_base()
+
+
+class EconomicIndicator(Base):
+    __tablename__ = "wb_observations"
+
+    economy_code   = Column(String(3), primary_key=True, index=True)
+    indicator_code = Column(String(50), primary_key=True, index=True)
+    year           = Column(Integer, primary_key=True, index=True)
+    value          = Column(Float)
+
+
+class CountryModel(Base):
+    __tablename__ = "wb_countries"
+
+    iso3         = Column(String(3), primary_key=True)
+    name         = Column(String(255))
+    region       = Column(String(255))
+    income_level = Column(String(50))
+
+
+class IndicatorModel(Base):
+    __tablename__ = "wb_indicators"
+
+    code = Column(String(50), primary_key=True)
+    name = Column(String(255))
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id       = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(255), unique=True, index=True)
+    password = Column(String(255))
