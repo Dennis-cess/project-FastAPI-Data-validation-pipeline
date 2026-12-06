@@ -65,9 +65,24 @@ class PromptRequest(BaseModel):
     temperature: float = Field(default=0.2, ge=0.0, le=1.0)
 
 
+class SourceChunk(BaseModel):
+    score: float = Field(..., description="Cosine similarity score")
+    source: str = Field(..., description="Source document name")
+    text: str = Field(..., description="Chunk content")
+    child_id: str | None = Field(default=None, description="Child chunk identifier")
+    parent_id: str | None = Field(default=None, description="Parent chunk identifier")
+
+
+class LLMResponse(BaseModel):
+    question: str
+    answer: str
+    sources: list[SourceChunk] = Field(default_factory=list)
+
+
 class Rag_Settings(BaseSettings):
     gemini_api_key: str
-    llm_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
+    llm_model: str = "gemini-3.8-flash"
     embedding_model: str = "all-MiniLM-L6-v2"
     
     # Matches QDRANT_HOST and QDRANT_PORT in docker-compose.yml

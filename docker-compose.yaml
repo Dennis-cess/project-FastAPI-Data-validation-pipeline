@@ -1,6 +1,6 @@
 services:
   qdrant:
-    image: qdrant/qdrant:v1.15.0
+    image: qdrant/qdrant:v1.16.1
     container_name: qdrant_db
     restart: unless-stopped
     ports:

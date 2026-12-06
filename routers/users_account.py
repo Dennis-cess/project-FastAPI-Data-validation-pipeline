@@ -1,90 +1,52 @@
-from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import OperationalError
 
-from fastapi import APIRouter, Depends, HTTPException, status   
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from config import User
 
-from db.database import get_async_db, get_db
-from models.users import User, UserUpdate
-from models.users import User, UserCreate
+router = APIRouter(prefix="/users_account", tags=["users_account"])
 
-router = APIRouter(prefix="/users_account")
 
-# Create user ============================================= 
-@router.post(
-    "", 
-    response_model=UserCreate,
-    status_code=status.HTTP_201_CREATED,
-    )
-asy nc def create_new_username(user: UserCreate, db: AsyncSession = Depends(get_async_db)):
-    # Check if username exists (async) --------------------------------
-    result = await db.execute(
-        select(User).where(User.username == user.username),
-    )
-    existing_user = result.scalar_one_or_none()
+class UserCreate(BaseModel):
+    username: str
+    newPassword: str
+
+
+class UserUpdate(BaseModel):
+    username: str
+    oldPassword: str
+    newPassword: str
+
+
+# Create user =============================================
+@router.post("", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_new_user(user: UserCreate, db: Session = Depends(lambda: None)):
+    # Note: caller provides `db` via dependency override or local session
+    if db is None:
+        raise HTTPException(status_code=500, detail="Database session not configured")
+
+    existing_user = db.query(User).filter(User.username == user.username).first()
     if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="USER_ALREADY_EXISTS",
-        )
+        raise HTTPException(status_code=400, detail="USER_ALREADY_EXISTS")
+
     new_user = User(username=user.username, password=user.newPassword)
     db.add(new_user)
-    await db.commit()
-    await db.refresh(new_user)
-    return new_user 
+    db.commit()
+    db.refresh(new_user)
+    return {"id": new_user.id, "username": new_user.username}
 
-async def create_new_username(user: UserCreate, db: AsyncSession = Depends(get_db)):
 
-    # Check if username exists (async) --------------------------------
-    result = await db.execute(
-        select(User).where(User.username == user.username),
-    )
-    existing_user = result.scalar_one_or_none()
-    if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="USER_ALREADY_EXISTS",
-        )
-
-    #  No exception — create and return new user ----------------------
-    new_user = User(username=user.username, password=user.newPassword)
-    db.add(new_user)
-    await db.commit()
-    await db.refresh(new_user)
-    return new_user
-
-# Delete User ============================================= 
+# Delete user =============================================
 @router.delete("/{username}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_user(username: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(
-        select(User).where(User.username == username),
-    )
-    existing_user = result.scalar_one_or_none()
-    if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="USER_ALREADY_EXISTS",
-        )
-    new_username = User(username=user.username, password=user.newPassword)
-    db.add(new_username)
-    await db.commit()
-    await db.refresh(new_username)
-    return new_username
+def delete_user(username: str, db: Session = Depends(lambda: None)):
+    if db is None:
+        raise HTTPException(status_code=500, detail="Database session not configured")
 
-# ── Update user ─────────────────────────────────────────────────────────
-@router.patch("/userupdate", response_model=UserUpdate)
-def update_username(user: UserUpdate, db: Session = Depends(get_db)):
-    try:
-        old_username = User(username=user.username, password=user.oldPassword)
-        if old_username != user.username:
-            raise HTTPException(status_code=400, detail="Invalid username") 
-        new_username = User(username=user.username, password=user.newPassword)
-        db.add(new_username)
-        db.commit()
-        db.refresh(new_username)
-        return new_username
-    except OperationalError as e:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Database connection failed: {e.orig}",
-        )   
+    user_obj = db.query(User).filter(User.username == username).first()
+    if not user_obj:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    db.delete(user_obj)
+    db.commit()
+    return None
